@@ -1,0 +1,7 @@
+node_modules
+dist
+.env.local
+*.mp4
+# Audios y charlas del cliente: no van al repositorio (es publico).
+transcripcion-*.md
+*.ogg

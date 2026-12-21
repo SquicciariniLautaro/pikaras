@@ -1,0 +1,106 @@
+@import 'tailwindcss';
+
+/* Pikaras: negro del logo, vino de los vestidos de lurex y un rojo labial
+   para lo que tiene que llamar la atencion (bolsa, "nuevo"). Todo en Poppins. */
+@theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+  --color-tinta: #000000;
+  --color-vino: #5c1020;
+  --color-labial: #d4142e;
+  --color-polvo: #f6ecea;
+  --color-humo: #6f6868;
+  --color-linea: #e8dfdd;
+  --color-lambda: #ffd60a; /* firma de Lambda Soluciones */
+
+  --animate-entrar: entrar 0.25s ease-out both;
+  --animate-cajon: cajon 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes entrar {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes cajon {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: #fff;
+  color: var(--color-tinta);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-labial);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .boton {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-tinta px-6 py-3.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:bg-neutral-300;
+  }
+  @media (hover: hover) {
+    .boton:not(:disabled):hover {
+      background: var(--color-vino);
+    }
+  }
+  .boton-borde {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-tinta px-5 py-3 text-sm font-semibold transition-colors;
+  }
+  @media (hover: hover) {
+    .boton-borde:hover {
+      background: var(--color-tinta);
+      color: #fff;
+    }
+  }
+  .campo {
+    @apply w-full rounded-xl border border-linea bg-white px-4 py-3 text-[15px] outline-none transition-colors placeholder:text-neutral-400 focus:border-tinta;
+  }
+  .etiqueta-campo {
+    @apply mb-1.5 block text-[13px] font-medium text-humo;
+  }
+}
+
+/* Tira horizontal tipo reels: se desliza con el dedo y no muestra barra. */
+.tira {
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.tira::-webkit-scrollbar {
+  display: none;
+}
+.tira > * {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Impresion de la etiqueta: solo la etiqueta, del tamano del rotulo 10x15 cm. */
+@media print {
+  @page {
+    size: 100mm 150mm;
+    margin: 0;
+  }
+  .no-imprimir {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

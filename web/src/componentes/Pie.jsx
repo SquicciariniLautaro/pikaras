@@ -23,7 +23,7 @@ function PieDelLocal() {
         <div>
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Pikaras" className="h-12 w-auto invert" />
           <p className="mt-4 max-w-xs text-sm text-white/70">
-            Ropa para salir, para el finde y para todos los días. Desde Perico a todo el norte.
+            Ropa para salir, para el finde y para todos los días.
           </p>
         </div>
         <div className="space-y-3 text-sm">

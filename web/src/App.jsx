@@ -22,12 +22,12 @@ function ArribaAlNavegar() {
 
 function Tienda({ children }) {
   return (
-    <>
+    <div className="fondo-tienda min-h-screen">
       <Encabezado />
       <main>{children}</main>
       <Pie />
       <Bolsa />
-    </>
+    </div>
   )
 }
 

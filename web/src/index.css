@@ -11,6 +11,7 @@
   --color-polvo: #f6ecea;
   --color-humo: #6f6868;
   --color-linea: #e8dfdd;
+  --color-fucsia: #f0259b; /* fondo de la tienda */
   --color-lambda: #ffd60a; /* firma de Lambda Soluciones */
 
   --animate-entrar: entrar 0.25s ease-out both;
@@ -42,6 +43,35 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-labial);
   outline-offset: 2px;
+}
+
+/* Fondo fucsia de la tienda (el panel queda claro). Los grises y el vino no se
+   leen sobre fucsia: adentro de <main> se oscurecen, y en las cajas claras
+   (bg-polvo) vuelven a los de siempre. */
+.fondo-tienda {
+  background: var(--color-fucsia);
+}
+.fondo-tienda main {
+  --color-humo: #2b0716;
+  --color-vino: #3a0611;
+  --color-linea: rgb(0 0 0 / 0.28);
+}
+.fondo-tienda main .bg-polvo {
+  --color-humo: #6f6868;
+  --color-vino: #5c1020;
+  --color-linea: #e8dfdd;
+}
+.fondo-tienda main .text-labial {
+  color: var(--color-tinta);
+}
+.fondo-tienda main .bg-polvo .text-labial {
+  color: var(--color-labial);
+}
+.fondo-tienda main fieldset button:disabled {
+  color: rgb(0 0 0 / 0.55);
+}
+.fondo-tienda main :focus-visible {
+  outline-color: var(--color-tinta);
 }
 
 @layer components {

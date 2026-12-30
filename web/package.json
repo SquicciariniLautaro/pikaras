@@ -11,7 +11,7 @@
     "probar": "node scripts/probar-servicios.js && node scripts/probar-reglas.js && node scripts/probar-cobro.js",
     "dev:cobro": "vite --mode cobro",
     "build:cobro": "vite build --mode cobro",
-    "publicar:cobro": "npm run build:cobro && cd dist-cobro && npx vercel link --yes --project pikaras-cobro && npx vercel deploy --prod --yes",
+    "publicar:cobro": "npm run build:cobro && npx vercel deploy dist-cobro --prod --yes --project pikaras-cobro",
     "build:demo": "vite build --base /pikaras/ && node scripts/copiar-404.js"
   },
   "dependencies": {

@@ -30,6 +30,16 @@ navegador se actualiza al instante; entre dos teléfonos distintos no se compart
 
 Para probar la tienda sin registrarse, el ingreso ofrece una cuenta de ejemplo.
 
+## Cobro simple (sitio aparte)
+
+Otro sitio, publicado en Vercel (proyecto `pikaras-cobro`), que sale de este mismo código pero **no
+usa datos de ejemplo: ahí se anotan ventas de verdad**. Abrir caja, escribir la prenda y el precio,
+cobrar (efectivo, transferencia o combinado), ver la boleta en pantalla, cerrar y ver los días
+anteriores. Sin códigos ni stock.
+
+Las ventas quedan en el navegador de cada aparato (`pikaras.cobro.v1`), con copia en archivo. Por eso
+no hay que cambiar ni la dirección del sitio ni el formato guardado sin pasar antes lo que ya tengan.
+
 ## Código (en `web/src/`)
 
 | Carpeta | Qué hay |
@@ -38,6 +48,7 @@ Para probar la tienda sin registrarse, el ingreso ofrece una cuenta de ejemplo.
 | `datos/` | Locales, prendas, envíos y `semilla.js`, que arma los datos de ejemplo |
 | `estado/` | `base.js` (lo que hoy se guarda en el navegador y mañana es la base real) y `tienda.jsx` |
 | `sistema/` | Casa Central y locales |
+| `cobro/` | El cobro simple. Sus reglas están en `servicios/cobro.js` y guarda con `estado/cobro.js` |
 | `paginas/`, `componentes/` | Tienda online. `Paginas.jsx` corta todas las listas de a 10; `vestido3d.js` dibuja los modelos 3D de muestra (three.js, se baja solo al tocar "Ver en 3D") |
 
 Las pantallas nunca cambian los datos directo: llaman a una regla, que se aplica entera o no se
@@ -50,6 +61,7 @@ aplica. En el sistema real cada regla pasa a ser una función de la base de dato
 | `npm run dev` | Levantar el boceto |
 | `npm run probar` | Pruebas de las cuentas y de las reglas (permisos, stock, caja, pedidos entre locales) |
 | `npm run lint` / `npm run build` | Revisar y compilar |
+| `npm run dev:cobro` / `npm run publicar:cobro` | Levantar el cobro simple / publicarlo en Vercel |
 | `npm run build:demo` | Compilar para GitHub Pages (lo hace solo `.github/workflows/boceto.yml` al subir a main) |
 
 Para confirmar con el cliente: precios, stock, tarifas, compra mínima mayorista, alias bancario,

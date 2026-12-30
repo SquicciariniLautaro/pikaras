@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTienda } from '../estado/tienda.jsx'
-import { ENVIOS, LOCALIDADES, PROVINCIAS } from '../datos/envios.js'
-import { DESCUENTO_TRANSFERENCIA } from '../datos/negocio.js'
-import { costoEnvio, pesos, subtotal, totales } from '../servicios/precios.js'
+import { LOCALIDADES, PROVINCIAS } from '../datos/envios.js'
+import { LOCALES } from '../datos/locales.js'
+import { costoEnvio, pesos, subtotal } from '../servicios/precios.js'
+import Acceso from '../componentes/Acceso.jsx'
 import { IconoBanco, IconoTarjeta } from '../componentes/Iconos.jsx'
 
-const FORMAS_PAGO = [
+const formasPago = (descuento) => [
   { id: 'mercadopago', nombre: 'Mercado Pago', detalle: 'Tarjeta de crédito, débito o dinero en cuenta.', icono: IconoTarjeta },
-  { id: 'transferencia', nombre: 'Transferencia', detalle: `${DESCUENTO_TRANSFERENCIA * 100}% off en las prendas. Nos mandás el comprobante por WhatsApp.`, icono: IconoBanco },
+  { id: 'transferencia', nombre: 'Transferencia', detalle: `${descuento}% off en las prendas (no se suma a otras promos). Nos mandás el comprobante por WhatsApp.`, icono: IconoBanco },
   { id: 'combinado', nombre: 'Una parte con cada uno', detalle: 'Elegís cuánto transferís y el resto lo pagás con Mercado Pago.', icono: IconoBanco },
 ]
 
@@ -40,29 +41,47 @@ function Opcion({ elegida, onElegir, nombre, children, derecha, name }) {
 }
 
 export default function Compra() {
-  const { itemsBolsa, crearPedido } = useTienda()
-  const navegar = useNavigate()
-  const [cliente, setCliente] = useState({ nombre: '', telefono: '', dni: '', email: '' })
-  const [entrega, setEntrega] = useState({ provincia: 'jujuy', localidad: '', envioId: 'andreani-domicilio', direccion: '', codigoPostal: '', notas: '' })
-  const [pago, setPago] = useState('transferencia')
-  const [montoTransferencia, setMontoTransferencia] = useState('')
-  const [errores, setErrores] = useState({})
+  const { itemsBolsa, clienta, inicio } = useTienda()
 
   if (itemsBolsa.length === 0) {
     return (
       <div className="mx-auto max-w-md px-6 py-24 text-center">
         <p className="text-3xl font-extrabold tracking-tight">Tu bolsa está vacía</p>
         <p className="mt-2 text-humo">Agregá alguna prenda para finalizar la compra.</p>
-        <Link to="/" className="boton mt-6">Ver el catálogo</Link>
+        <Link to={inicio} className="boton mt-6">Ver el catálogo</Link>
       </div>
     )
   }
+  if (!clienta) {
+    return (
+      <div className="mx-auto max-w-md px-4 pt-10 sm:px-6 md:pt-16">
+        <Acceso titulo="Entrá para terminar la compra" />
+        <p className="mt-4 text-center text-sm">Tu bolsa queda guardada.</p>
+      </div>
+    )
+  }
+  return <Formulario key={clienta.id} clienta={clienta} />
+}
 
-  const envio = ENVIOS.find((e) => e.id === entrega.envioId)
-  const cuentas = totales({
-    items: itemsBolsa, envio, provincia: entrega.provincia, pago, montoTransferencia, descuento: DESCUENTO_TRANSFERENCIA,
+function Formulario({ clienta }) {
+  const { itemsBolsa, crearPedido, cuentasDe, envios, ajustes, canal, local, cupon, setCupon, guardarDatos } = useTienda()
+  const navegar = useNavigate()
+  const [cliente, setCliente] = useState({ nombre: clienta.nombre, telefono: clienta.telefono, dni: clienta.dni, email: clienta.email })
+  const [entrega, setEntrega] = useState({
+    provincia: 'jujuy', localidad: '', direccion: '', codigoPostal: '', notas: '', ...clienta.direccion,
+    envioId: envios[local ? 0 : 1]?.id ?? envios[0].id, localRetiro: local?.id ?? LOCALES[0].id,
   })
+  const [pago, setPago] = useState('transferencia')
+  const [montoTransferencia, setMontoTransferencia] = useState('')
+  const [errores, setErrores] = useState({})
+
+  // Si la Casa Central apago el envio elegido, se pasa al primero disponible.
+  const envio = envios.find((e) => e.id === entrega.envioId) ?? envios[0]
+  const datosEntrega = { ...entrega, envioId: envio.id }
+  const { cuentas, promo } = cuentasDe({ entrega: datosEntrega, pago, montoTransferencia })
+  const descuentoTransferencia = Math.round(ajustes.descuentoTransferencia * 100)
   const prendasTotal = subtotal(itemsBolsa)
+  const llegaACasa = ['andreani-domicilio', 'correo-argentino'].includes(envio.id)
 
   const cambiarCliente = (campo) => (e) => setCliente({ ...cliente, [campo]: e.target.value })
   const cambiarEntrega = (campo) => (e) => setEntrega({ ...entrega, [campo]: e.target.value })
@@ -74,7 +93,7 @@ export default function Compra() {
     if (cliente.telefono.replace(/\D/g, '').length < 10) faltan.telefono = 'Escribí tu WhatsApp con código de área, por ejemplo 388 15 412 3456.'
     if (envio.pideDireccion && cliente.dni.replace(/\D/g, '').length < 7) faltan.dni = 'El DNI lo pide el correo para entregarte el paquete.'
     if (!entrega.localidad.trim()) faltan.localidad = 'Escribí tu localidad.'
-    if (envio.pideDireccion && envio.id === 'andreani-domicilio' && !entrega.direccion.trim()) faltan.direccion = 'Escribí calle y número.'
+    if (envio.pideDireccion && llegaACasa && !entrega.direccion.trim()) faltan.direccion = 'Escribí calle y número.'
     if (envio.pideDireccion && !entrega.codigoPostal.trim()) faltan.codigoPostal = 'Falta el código postal.'
     if (cuentas.error) faltan.pago = cuentas.error
     setErrores(faltan)
@@ -82,8 +101,12 @@ export default function Compra() {
       document.getElementById(`campo-${Object.keys(faltan)[0]}`)?.focus()
       return
     }
-    const pedido = crearPedido({ cliente, entrega, pago: { forma: pago }, cuentas })
-    navegar(`/pedido/${pedido.numero}`)
+    const r = crearPedido({ cliente, entrega: datosEntrega, pago, montoTransferencia: Number(montoTransferencia) || 0 })
+    if (!r.ok) return setErrores({ general: r.error })
+    // Quedan guardados para la proxima compra.
+    const { provincia, localidad, direccion, codigoPostal, notas } = entrega
+    guardarDatos({ dni: cliente.dni, ...(envio.pideDireccion ? { direccion: { provincia, localidad, direccion, codigoPostal, notas } } : {}) })
+    navegar(`/pedido/${r.numero}`)
   }
 
   return (
@@ -91,7 +114,7 @@ export default function Compra() {
       <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Finalizar compra</h1>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_380px] lg:gap-14">
-        <div>
+        <div className="min-w-0">
           <Seccion numero={1} titulo="Tus datos">
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo id="nombre" etiqueta="Nombre y apellido" error={errores.nombre} className="sm:col-span-2">
@@ -120,11 +143,11 @@ export default function Compra() {
             </div>
 
             <div className="mt-6 grid gap-3">
-              {ENVIOS.map((op) => {
+              {envios.map((op) => {
                 const { costo, gratis, pagaAlRetirar } = costoEnvio(op, entrega.provincia, prendasTotal)
                 const precio = pagaAlRetirar ? 'Pagás al retirar' : gratis ? 'Gratis' : costo === 0 ? 'Sin cargo' : pesos(costo)
                 return (
-                  <Opcion key={op.id} name="envio" elegida={entrega.envioId === op.id} onElegir={() => setEntrega({ ...entrega, envioId: op.id })}
+                  <Opcion key={op.id} name="envio" elegida={envio.id === op.id} onElegir={() => setEntrega({ ...entrega, envioId: op.id })}
                     nombre={op.nombre} derecha={precio}>
                     {op.detalle} {op.plazo}.
                   </Opcion>
@@ -132,11 +155,19 @@ export default function Compra() {
               })}
             </div>
 
+            {envio.id === 'retiro' && (
+              <Campo id="localRetiro" etiqueta="¿Por qué local pasás?" className="mt-6 max-w-sm animate-entrar">
+                <select id="campo-localRetiro" className="campo" value={entrega.localRetiro} onChange={cambiarEntrega('localRetiro')}>
+                  {LOCALES.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                </select>
+              </Campo>
+            )}
+
             {envio.pideDireccion && (
               <div className="mt-6 grid animate-entrar gap-4 sm:grid-cols-[1fr_160px]">
                 <Campo id="direccion" error={errores.direccion}
-                  etiqueta={envio.id === 'andreani-domicilio' ? 'Calle y número' : 'Dirección (opcional)'}
-                  ayuda={envio.id === 'andreani-domicilio' ? null : 'Con tu dirección te asignamos la sucursal o terminal más cercana.'}>
+                  etiqueta={llegaACasa ? 'Calle y número' : 'Dirección (opcional)'}
+                  ayuda={llegaACasa ? null : 'Con tu dirección te asignamos la sucursal o terminal más cercana.'}>
                   <input id="campo-direccion" className="campo" autoComplete="street-address" value={entrega.direccion} onChange={cambiarEntrega('direccion')} />
                 </Campo>
                 <Campo id="codigoPostal" etiqueta="Código postal" error={errores.codigoPostal}>
@@ -151,9 +182,9 @@ export default function Compra() {
 
           <Seccion numero={3} titulo="Pago">
             <div className="grid gap-3">
-              {FORMAS_PAGO.map((f) => (
+              {formasPago(descuentoTransferencia).map((f) => (
                 <Opcion key={f.id} name="pago" elegida={pago === f.id} onElegir={() => setPago(f.id)} nombre={f.nombre}
-                  derecha={f.id === 'transferencia' ? `−${DESCUENTO_TRANSFERENCIA * 100}%` : null}>
+                  derecha={f.id === 'transferencia' ? `−${descuentoTransferencia}%` : null}>
                   {f.detalle}
                 </Opcion>
               ))}
@@ -180,7 +211,7 @@ export default function Compra() {
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-3xl border border-linea p-5">
-            <h2 className="font-semibold">Tu pedido</h2>
+            <h2 className="font-semibold">Tu pedido{local && ` en ${local.corto}`}</h2>
             <ul className="mt-4 space-y-3">
               {itemsBolsa.map((i) => (
                 <li key={i.prendaId + i.talle} className="flex gap-3 text-sm">
@@ -193,9 +224,13 @@ export default function Compra() {
                 </li>
               ))}
             </ul>
-            <dl className="mt-5 space-y-2 border-t border-linea pt-4 text-sm">
+            <label className="mt-5 block border-t border-linea pt-4"><span className="etiqueta-campo">Cupón de descuento</span>
+              <input className="campo uppercase" value={cupon} onChange={(e) => setCupon(e.target.value)} />
+            </label>
+            {cupon.trim() && promo?.codigo?.toUpperCase() !== cupon.trim().toUpperCase() && <p className="mt-1.5 text-[13px]">Ese cupón no vale para esta compra, o hay una promo mejor.</p>}
+            <dl className="mt-4 space-y-2 text-sm">
               <Fila nombre="Prendas" valor={pesos(cuentas.prendas)} />
-              {cuentas.descuento > 0 && <Fila nombre="Descuento transferencia" valor={`−${pesos(cuentas.descuento)}`} clase="text-vino" />}
+              {cuentas.descuento > 0 && <Fila nombre={cuentas.motivoDescuento === 'promo' ? promo.nombre : 'Descuento transferencia'} valor={`−${pesos(cuentas.descuento)}`} clase="text-vino" />}
               <Fila nombre={`Envío (${envio.nombre})`} valor={envio.pagaAlRetirar ? 'Al retirar' : cuentas.envio === 0 ? 'Gratis' : pesos(cuentas.envio)} />
             </dl>
             <div className="mt-4 flex items-baseline justify-between border-t border-linea pt-4">
@@ -205,7 +240,8 @@ export default function Compra() {
             {envio.gratisDesde && prendasTotal < envio.gratisDesde && (
               <p className="mt-2 text-[13px] text-humo">Sumando {pesos(envio.gratisDesde - prendasTotal)} más, el envío es gratis.</p>
             )}
-            <button type="submit" className="boton mt-5 w-full py-4 text-[15px]">
+            {errores.general && <p className="mt-4 rounded-xl bg-white p-3 text-sm font-medium text-[#b3001b]" role="alert">{errores.general}</p>}
+            <button type="submit" className="boton mt-5 w-full py-4 text-[15px]" disabled={canal === 'mayorista' && itemsBolsa.reduce((s, i) => s + i.cantidad, 0) < ajustes.minimoMayorista}>
               {pago === 'mercadopago' ? 'Ir a pagar con Mercado Pago' : 'Confirmar pedido'}
             </button>
             <p className="mt-3 text-center text-[12px] text-humo">Al confirmar, las prendas quedan reservadas para vos.</p>

@@ -5,3 +5,5 @@ dist
 # Audios y charlas del cliente: no van al repositorio (es publico).
 transcripcion-*.md
 *.ogg
+# Plan interno (tiene datos del cliente): no va al repositorio publico.
+PLAN-SISTEMA.md

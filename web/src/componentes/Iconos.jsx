@@ -55,3 +55,21 @@ export function IconoInstagram({ className = 'size-5' }) {
     <Icono className={className}><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r=".6" fill="currentColor" /></Icono>
   )
 }
+export const IconoOjo = (p) => (
+  <Icono {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></Icono>
+)
+export const IconoOjoTachado = (p) => (
+  <Icono {...p}><path d="M10 5.7A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4M6.4 7.2A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16" /></Icono>
+)
+export const IconoPersona = (p) => (
+  <Icono {...p}><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></Icono>
+)
+export const IconoCorazon = ({ lleno, ...p }) => (
+  <Icono {...p} fill={lleno ? 'currentColor' : 'none'}><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20Z" /></Icono>
+)
+export const IconoBuscar = (p) => (
+  <Icono {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></Icono>
+)
+export const IconoAviso = (p) => (
+  <Icono {...p}><path d="M12 4 2.8 19.5h18.4L12 4Z" /><path d="M12 10v4.5M12 17v.2" /></Icono>
+)

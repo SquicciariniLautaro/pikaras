@@ -1,6 +1,6 @@
-// Pruebas de las cuentas de la tienda: node scripts/probar-servicios.js
+// Pruebas de las cuentas de la tienda (npm run probar)
 import assert from 'node:assert/strict'
-import { costoEnvio, pesos, precioTransferencia, siguienteNumero, telefonoWhatsApp, totales } from '../src/servicios/precios.js'
+import { costoEnvio, pesos, precioTransferencia, telefonoWhatsApp, totales } from '../src/servicios/precios.js'
 import { ENVIOS } from '../src/datos/envios.js'
 
 let pasaron = 0
@@ -15,7 +15,10 @@ const retiro = ENVIOS.find((e) => e.id === 'retiro')
 const viaCargo = ENVIOS.find((e) => e.id === 'via-cargo')
 const items = [{ precio: 42900, cantidad: 1 }, { precio: 24900, cantidad: 2 }]
 
-prueba('formato de pesos', () => assert.equal(pesos(42900), '$ 42.900'))
+prueba('formato de pesos', () => {
+  assert.equal(pesos(42900), '$\u00a042.900')
+  assert.equal(pesos(-500), '−$\u00a0500')
+})
 prueba('precio con 10 % por transferencia', () => assert.equal(precioTransferencia(42900, 0.1), 38600))
 prueba('envio por zona', () => {
   assert.equal(costoEnvio(andreani, 'jujuy', 50000).costo, 6900)
@@ -48,9 +51,11 @@ prueba('pago combinado sin monto da error', () => {
   const t = totales({ items, envio: retiro, provincia: 'jujuy', pago: 'combinado', montoTransferencia: 0, descuento: 0.1 })
   assert.ok(t.error)
 })
-prueba('numero de pedido siguiente', () => {
-  assert.equal(siguienteNumero([]), 'PK-1041')
-  assert.equal(siguienteNumero([{ numero: 'PK-1050' }]), 'PK-1051')
+prueba('promo y transferencia no se suman: queda la mejor', () => {
+  const base = { items, envio: retiro, provincia: 'jujuy', descuento: 0.1 }
+  assert.equal(totales({ ...base, pago: 'transferencia', promoDescuento: 20000 }).total, 72700)
+  assert.equal(totales({ ...base, pago: 'transferencia', promoDescuento: 100 }).motivoDescuento, 'transferencia')
+  assert.equal(totales({ ...base, pago: 'mercadopago', promoDescuento: 100 }).total, 92600)
 })
 prueba('telefono para WhatsApp', () => {
   assert.equal(telefonoWhatsApp('388 15 4378953'), '5493884378953')

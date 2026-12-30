@@ -47,7 +47,7 @@ body {
 
 /* Fondo fucsia de la tienda (el panel queda claro). Los grises y el vino no se
    leen sobre fucsia: adentro de <main> se oscurecen, y en las cajas claras
-   (bg-polvo) vuelven a los de siempre. */
+   (bg-polvo, bg-white) vuelven a los de siempre. */
 .fondo-tienda {
   background: var(--color-fucsia);
 }
@@ -56,7 +56,7 @@ body {
   --color-vino: #3a0611;
   --color-linea: rgb(0 0 0 / 0.28);
 }
-.fondo-tienda main .bg-polvo {
+.fondo-tienda main :is(.bg-polvo, .bg-white) {
   --color-humo: #6f6868;
   --color-vino: #5c1020;
   --color-linea: #e8dfdd;
@@ -64,7 +64,7 @@ body {
 .fondo-tienda main .text-labial {
   color: var(--color-tinta);
 }
-.fondo-tienda main .bg-polvo .text-labial {
+.fondo-tienda main :is(.bg-polvo, .bg-white) .text-labial {
   color: var(--color-labial);
 }
 .fondo-tienda main fieldset button:disabled {

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useTienda } from '../estado/tienda.jsx'
 import { CATEGORIAS, NEGOCIO } from '../datos/negocio.js'
-import { pesos, stockTotal } from '../servicios/precios.js'
+import { stockTotal } from '../servicios/precios.js'
+import Paginas, { usePaginas } from '../componentes/Paginas.jsx'
+import Precio from '../componentes/Precio.jsx'
 import TarjetaPrenda from '../componentes/TarjetaPrenda.jsx'
 import { IconoWhatsApp } from '../componentes/Iconos.jsx'
 
@@ -19,16 +21,16 @@ const DESTACADOS = [
   { id: 'brillo', nombre: 'Brillos', foto: `${B}prendas/prenda11.jpg` },
 ]
 
-const TALLES = ['XS', 'S', 'M', 'L', 'Único']
+const TALLES = ['XS', 'S', 'M', 'L', 'XL', 'Único']
 
 const PASOS = [
-  { titulo: 'Elegí tu talle', texto: 'Ves el stock real del depósito: si está en la página, está para mandarte.' },
+  { titulo: 'Elegí tu talle', texto: 'Ves el stock real: si está en la página, está para mandarte.' },
   { titulo: 'Pagá como te quede cómodo', texto: 'Mercado Pago, transferencia con 10% off, o una parte con cada uno.' },
-  { titulo: 'Te lo mandamos', texto: 'Andreani a tu casa o sucursal, Vía Cargo a la terminal, o lo retirás en Perico.' },
+  { titulo: 'Te lo mandamos', texto: 'Andreani a tu casa o sucursal, Vía Cargo a la terminal, o lo retirás en cualquiera de los tres locales de Perico.' },
 ]
 
 export default function Inicio() {
-  const { prendas } = useTienda()
+  const { prendas, local, canal, ajustes } = useTienda()
   const [parametros, setParametros] = useSearchParams()
   const categoria = parametros.get('categoria') ?? 'todo'
   const [talle, setTalle] = useState(null)
@@ -56,6 +58,9 @@ export default function Inicio() {
     return [...lista].sort((a, b) => (stockTotal(a) === 0) - (stockTotal(b) === 0))
   }, [prendas, categoria, talle, orden])
 
+  // De a 12 y no de a 10: asi las filas de 2, 3 y 4 fotos quedan completas.
+  const paginas = usePaginas(visibles, { clave: `${canal} ${categoria} ${talle} ${orden}`, por: 12 })
+
   function elegirCategoria(id) {
     setParametros(id === 'todo' ? {} : { categoria: id }, { preventScrollReset: true, replace: true })
   }
@@ -71,6 +76,12 @@ export default function Inicio() {
       {/* Portada: el lema de la marca y los ingresos como si fueran reels. */}
       <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 md:grid md:grid-cols-[1fr_1.25fr] md:items-end md:gap-12 md:pt-16">
         <div className="md:pb-4">
+          {local && (
+            <p className="mb-5 max-w-sm text-sm">
+              <strong className="text-lg font-extrabold">{local.nombre}</strong><br />
+              {local.lugar}. {canal === 'mayorista' ? `Precios por mayor desde ${ajustes.minimoMayorista} prendas.` : 'Comprás online y lo retirás acá o te lo mandamos.'}
+            </p>
+          )}
           <h1 className="text-[64px] leading-[0.9] font-extrabold tracking-[-0.05em] sm:text-[96px] lg:text-[120px]">
             Own your style.<span aria-hidden="true" className="ml-1 align-[0.1em] text-[0.55em]">💋</span>
           </h1>
@@ -84,7 +95,7 @@ export default function Inicio() {
 
         <div className="mt-10 md:mt-0">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold">Recién llegados al local</h2>
+            <h2 className="text-sm font-semibold">Recién llegados</h2>
             <span className="text-[13px] text-humo">Deslizá</span>
           </div>
           <ul className="tira -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 md:mx-0 md:px-0">
@@ -94,7 +105,7 @@ export default function Inicio() {
                   <img src={p.foto} alt={p.nombre} className="aspect-[9/16] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pt-12 pb-3 text-white">
                     <p className="text-[13px] font-medium leading-tight">{p.nombre}</p>
-                    <p className="text-[13px] font-semibold">{pesos(p.precio)}</p>
+                    <Precio prenda={p} chico />
                   </div>
                 </Link>
               </li>
@@ -131,7 +142,7 @@ export default function Inicio() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-1.5" role="group" aria-label="Filtrar por talle">
-              {TALLES.map((t) => (
+              {TALLES.filter((t) => prendas.some((p) => t in p.stock)).map((t) => (
                 <button key={t} type="button" onClick={() => setTalle(talle === t ? null : t)} aria-pressed={talle === t}
                   className={`h-9 min-w-9 rounded-full border px-3 text-[13px] font-medium transition-colors ${talle === t ? 'border-tinta bg-tinta text-white' : 'border-linea hover:border-tinta'}`}>
                   {t}
@@ -153,13 +164,14 @@ export default function Inicio() {
             <p className="text-lg font-semibold">No hay prendas en talle {talle} en esta categoría.</p>
             <button type="button" className="boton-borde mt-5" onClick={() => setTalle(null)}>Ver todos los talles</button>
           </div>
-        ) : (
+        ) : (<>
           <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
-            {visibles.map((p) => (
+            {paginas.visibles.map((p) => (
               <li key={p.id}><TarjetaPrenda prenda={p} /></li>
             ))}
           </ul>
-        )}
+          <Paginas {...paginas} de="prendas" />
+        </>)}
       </section>
 
       {/* Como comprar: es una secuencia real, por eso va numerada. */}

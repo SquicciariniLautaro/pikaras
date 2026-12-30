@@ -1,149 +1,136 @@
-// Estado de la demo: prendas, bolsa y pedidos, guardados en el navegador
-// (localStorage). En el sistema real esto vive en la base de datos.
+// Lo que ve la tienda online: el catalogo segun desde donde se entro, la bolsa y
+// la cuenta de la clienta. Los datos salen de la misma base que usan los locales
+// y la Casa Central.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { PRENDAS_INICIALES } from '../datos/prendas.js'
-import { PEDIDOS_INICIALES } from '../datos/pedidos.js'
-import { siguienteNumero } from '../servicios/precios.js'
+import { useLocation } from 'react-router'
+import { urlFoto } from '../componentes/foto.js'
+import { LOCALES } from '../datos/locales.js'
+import { coincide, huella } from '../servicios/claves.js'
+import { promoVisible } from '../servicios/promos.js'
+import {
+  actualizarClienta, alternarFavorito, buscarPorCorreo, cambiarClave, cotizar, cotizarOnline, crearPedidoOnline, disponibleOnline, precioDe, registrarClienta,
+} from '../servicios/reglas.js'
+import { baseActual, hacer, useBase } from './base.js'
 
 const Contexto = createContext(null)
-const VERSION = 'v1'
 
-function leer(clave, inicial) {
-  try {
-    const guardado = localStorage.getItem(`pikaras.${VERSION}.${clave}`)
-    return guardado ? JSON.parse(guardado) : inicial
-  } catch {
-    return inicial
-  }
-}
-
-function usarGuardado(clave, inicial) {
-  const [valor, setValor] = useState(() => leer(clave, inicial))
+function usarGuardado(clave, inicial, donde = localStorage) {
+  const [valor, setValor] = useState(() => {
+    try {
+      return JSON.parse(donde.getItem(clave)) ?? inicial
+    } catch {
+      return inicial
+    }
+  })
   useEffect(() => {
-    localStorage.setItem(`pikaras.${VERSION}.${clave}`, JSON.stringify(valor))
-  }, [clave, valor])
+    try {
+      donde.setItem(clave, JSON.stringify(valor))
+    } catch {
+      // Sin almacenamiento: dura hasta cerrar la pagina.
+    }
+  }, [clave, valor, donde])
   return [valor, setValor]
 }
 
 export function TiendaProvider({ children }) {
-  const [prendas, setPrendas] = usarGuardado('prendas', PRENDAS_INICIALES)
-  const [bolsa, setBolsa] = usarGuardado('bolsa', [])
-  const [pedidos, setPedidos] = usarGuardado('pedidos', PEDIDOS_INICIALES)
-  const [bolsaAbierta, setBolsaAbierta] = useState(false)
+  const base = useBase()
+  const { pathname } = useLocation()
 
+  // Desde que catalogo se compra: el general ("online") o el de un local. Lo marca
+  // la direccion de inicio y se recuerda al entrar a una prenda o a la compra.
+  const [recordado, setRecordado] = usarGuardado('pikaras.canal', 'online', sessionStorage)
+  const deLaRuta = pathname === '/' ? 'online' : LOCALES.find((l) => pathname === `/catalogo/${l.id}`)?.id
+  const canal = deLaRuta ?? recordado
+  useEffect(() => { setRecordado(canal) }, [canal, setRecordado])
+  const local = LOCALES.find((l) => l.id === canal) ?? null
+  const inicio = local ? `/catalogo/${local.id}` : '/'
+
+  // Una bolsa por catalogo, para no mezclar precios por mayor y por menor.
+  const [bolsas, setBolsas] = usarGuardado('pikaras.bolsas', {})
+  const [cupon, setCupon] = useState('')
+  const [bolsaAbierta, setBolsaAbierta] = useState(false)
+  const [clientaId, setClientaId] = usarGuardado('pikaras.clienta', null)
+  const clienta = base.clientas.find((c) => c.id === clientaId) ?? null
+
+  const prendas = useMemo(() => base.prendas.map((p) => {
+    const precio = precioDe(p, canal)
+    const promo = promoVisible(base.promos, p, canal)
+    return {
+      ...p, precio, promo, foto: urlFoto(p.foto),
+      oferta: promo.porcentaje ? Math.round(precio * (1 - promo.porcentaje.valor / 100)) : null,
+      stock: Object.fromEntries(p.talles.map((t) => [t, disponibleOnline(base, canal, p.id, t)])),
+    }
+  }), [base, canal])
   const buscarPrenda = useCallback((id) => prendas.find((p) => p.id === id), [prendas])
 
-  // La bolsa guarda solo id, talle y cantidad; el resto sale de la prenda.
-  const itemsBolsa = useMemo(
-    () =>
-      bolsa
-        .map((item) => {
-          const prenda = buscarPrenda(item.prendaId)
-          if (!prenda) return null
-          const disponible = prenda.stock[item.talle] ?? 0
-          return { ...item, prenda, precio: prenda.precio, disponible }
-        })
-        .filter(Boolean),
-    [bolsa, buscarPrenda],
-  )
+  const itemsBolsa = useMemo(() => (bolsas[canal] ?? []).map((item) => {
+    const prenda = buscarPrenda(item.prendaId)
+    return prenda && { ...item, prenda, precio: prenda.precio, disponible: prenda.stock[item.talle] ?? 0 }
+  }).filter(Boolean), [bolsas, canal, buscarPrenda])
+  const promoBolsa = useMemo(() => cotizar(base, { canal, items: itemsBolsa.map(({ prendaId, talle, cantidad }) => ({ prendaId, talle, cantidad })), codigo: cupon }), [base, canal, itemsBolsa, cupon])
+
+  const cambiarBolsa = (f) => setBolsas((todas) => ({ ...todas, [canal]: f(todas[canal] ?? []) }))
 
   function agregar(prendaId, talle) {
-    setBolsa((actual) => {
-      const disponible = buscarPrenda(prendaId)?.stock[talle] ?? 0
+    const disponible = buscarPrenda(prendaId)?.stock[talle] ?? 0
+    cambiarBolsa((actual) => {
       const existe = actual.find((i) => i.prendaId === prendaId && i.talle === talle)
-      if (existe) {
-        return actual.map((i) =>
-          i === existe ? { ...i, cantidad: Math.min(i.cantidad + 1, disponible) } : i,
-        )
-      }
+      if (existe) return actual.map((i) => (i === existe ? { ...i, cantidad: Math.min(i.cantidad + 1, disponible) } : i))
       return [...actual, { prendaId, talle, cantidad: 1 }]
     })
     setBolsaAbierta(true)
   }
 
   function cambiarCantidad(prendaId, talle, cantidad) {
-    setBolsa((actual) =>
-      actual
-        .map((i) => (i.prendaId === prendaId && i.talle === talle ? { ...i, cantidad } : i))
-        .filter((i) => i.cantidad > 0),
-    )
+    cambiarBolsa((actual) => actual.map((i) => (i.prendaId === prendaId && i.talle === talle ? { ...i, cantidad } : i)).filter((i) => i.cantidad > 0))
   }
 
-  // Crea el pedido y descuenta el stock del deposito (queda reservado).
-  function crearPedido({ cliente, entrega, pago, cuentas }) {
-    const numero = siguienteNumero(pedidos)
-    const items = itemsBolsa.map((i) => ({
-      prendaId: i.prendaId,
-      nombre: i.prenda.nombre,
-      foto: i.prenda.foto,
-      color: i.prenda.color.nombre,
-      talle: i.talle,
-      cantidad: i.cantidad,
-      precio: i.precio,
-    }))
-    const pedido = {
-      numero,
-      fecha: new Date().toISOString(),
-      cliente,
-      entrega,
-      pago,
-      cuentas,
-      items,
-      estado: pago.forma === 'mercadopago' ? 'pagado' : 'pendiente',
-      seguimiento: '',
+  // El total que se muestra sale de la misma cuenta que despues hace la base.
+  const cuentasDe = ({ entrega, pago, montoTransferencia }) => cotizarOnline(base, { canal, items: itemsBolsa.map(({ prendaId, talle, cantidad }) => ({ prendaId, talle, cantidad })), codigo: cupon, entrega, pago, montoTransferencia })
+
+  // La tienda manda solo que prenda, talle y cuantas: el precio lo pone la base.
+  function crearPedido(datos) {
+    const items = (bolsas[canal] ?? []).map(({ prendaId, talle, cantidad }) => ({ prendaId, talle, cantidad }))
+    const r = hacer(crearPedidoOnline, { ...datos, canal, items, codigo: cupon, clientaId: clienta?.id })
+    if (r.ok) {
+      cambiarBolsa(() => [])
+      setCupon('')
     }
-    setPedidos((actual) => [pedido, ...actual])
-    setPrendas((actual) =>
-      actual.map((p) => {
-        const vendidas = items.filter((i) => i.prendaId === p.id)
-        if (!vendidas.length) return p
-        const stock = { ...p.stock }
-        for (const v of vendidas) stock[v.talle] = Math.max((stock[v.talle] ?? 0) - v.cantidad, 0)
-        return { ...p, stock }
-      }),
-    )
-    setBolsa([])
-    return pedido
+    return r
   }
 
-  function actualizarPedido(numero, cambios) {
-    setPedidos((actual) => actual.map((p) => (p.numero === numero ? { ...p, ...cambios } : p)))
+  async function registrar({ clave, ...datos }) {
+    const r = hacer(registrarClienta, { ...datos, clave: await huella(clave) })
+    if (r.ok) setClientaId(r.id)
+    return r
   }
-
-  function ajustarStock(prendaId, talle, delta) {
-    setPrendas((actual) =>
-      actual.map((p) =>
-        p.id === prendaId
-          ? { ...p, stock: { ...p.stock, [talle]: Math.max((p.stock[talle] ?? 0) + delta, 0) } }
-          : p,
-      ),
-    )
+  async function entrar(email, clave) {
+    const c = buscarPorCorreo(baseActual(), email)
+    // El mismo mensaje en los dos casos: no se delata que correos tienen cuenta.
+    if (!(await coincide(clave, c?.clave))) return { ok: false, error: 'El correo o la contraseña no coinciden.' }
+    setClientaId(c.id)
+    return { ok: true }
   }
-
-  function cambiarPrecio(prendaId, precio) {
-    setPrendas((actual) => actual.map((p) => (p.id === prendaId ? { ...p, precio } : p)))
+  async function cambiarMiClave(actual, nueva) {
+    if (!(await coincide(actual, clienta.clave))) return { ok: false, error: 'La contraseña actual no es esa.' }
+    return hacer(cambiarClave, { id: clienta.id, clave: await huella(nueva) })
   }
-
-  function reiniciarDemo() {
-    setPrendas(PRENDAS_INICIALES)
-    setPedidos(PEDIDOS_INICIALES)
-    setBolsa([])
+  // En el sistema real esto pasa al abrir el link que llega por correo.
+  async function recuperarClave(email, nueva) {
+    const c = buscarPorCorreo(baseActual(), email)
+    if (!c) return { ok: false, error: 'Ese link ya no sirve. Pedí uno nuevo.' }
+    const r = hacer(cambiarClave, { id: c.id, clave: await huella(nueva) })
+    if (r.ok) setClientaId(c.id)
+    return r
   }
 
   const valor = {
-    prendas,
-    buscarPrenda,
-    itemsBolsa,
-    bolsaAbierta,
-    setBolsaAbierta,
-    agregar,
-    cambiarCantidad,
-    pedidos,
-    crearPedido,
-    actualizarPedido,
-    ajustarStock,
-    cambiarPrecio,
-    reiniciarDemo,
+    canal, local, inicio, prendas, buscarPrenda, ajustes: base.ajustes, envios: base.envios.filter((e) => e.activo), todosLosEnvios: base.envios,
+    itemsBolsa, promoBolsa, cupon, setCupon, bolsaAbierta, setBolsaAbierta, agregar, cambiarCantidad,
+    pedidos: base.pedidos, crearPedido, cuentasDe,
+    clienta, registrar, entrar, salir: () => setClientaId(null), cambiarMiClave, recuperarClave,
+    guardarDatos: (cambios) => hacer(actualizarClienta, { id: clienta.id, cambios }),
+    favorito: (prendaId) => hacer(alternarFavorito, { id: clienta?.id, prendaId }),
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

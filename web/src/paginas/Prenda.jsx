@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTienda } from '../estado/tienda.jsx'
-import { CATEGORIAS, CUOTAS_SIN_INTERES, DESCUENTO_TRANSFERENCIA, NEGOCIO } from '../datos/negocio.js'
-import { cuota, pesos, precioTransferencia, stockTotal } from '../servicios/precios.js'
+import { CATEGORIAS, CUOTAS_SIN_INTERES, NEGOCIO } from '../datos/negocio.js'
+import { cuota, pesos, stockTotal } from '../servicios/precios.js'
+import { etiquetaPromo } from '../servicios/promos.js'
+import Precio from '../componentes/Precio.jsx'
 import TarjetaPrenda from '../componentes/TarjetaPrenda.jsx'
-import { IconoBanco, IconoCamion, IconoFlecha, IconoLocal, IconoTarjeta, IconoWhatsApp } from '../componentes/Iconos.jsx'
+import VistaPrenda from '../componentes/VistaPrenda.jsx'
+import { IconoBanco, IconoCamion, IconoCorazon, IconoFlecha, IconoLocal, IconoTarjeta, IconoWhatsApp } from '../componentes/Iconos.jsx'
 
 const MEDIDAS = [
   ['XS', '78-82', '60-64', '84-88'],
@@ -20,7 +23,7 @@ export default function PaginaPrenda() {
 }
 
 function Prenda({ id }) {
-  const { buscarPrenda, prendas, agregar } = useTienda()
+  const { buscarPrenda, prendas, agregar, inicio, canal, clienta, favorito } = useTienda()
   const prenda = buscarPrenda(id)
   const [talle, setTalle] = useState(null)
   const [avisoTalle, setAvisoTalle] = useState(false)
@@ -30,7 +33,7 @@ function Prenda({ id }) {
     return (
       <div className="mx-auto max-w-md px-6 py-24 text-center">
         <p className="text-2xl font-extrabold">Esta prenda ya no está publicada</p>
-        <Link to="/" className="boton mt-6">Volver al catálogo</Link>
+        <Link to={inicio} className="boton mt-6">Volver al catálogo</Link>
       </div>
     )
   }
@@ -56,25 +59,24 @@ function Prenda({ id }) {
     <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 md:pt-10">
       <nav className="mb-5 flex items-center gap-1 text-[13px] text-humo" aria-label="Estás en">
         <IconoFlecha className="size-4" />
-        <Link to={`/?categoria=${prenda.categoria}#catalogo`} className="hover:text-tinta">{categoria?.nombre}</Link>
+        <Link to={`${inicio}?categoria=${prenda.categoria}#catalogo`} className="hover:text-tinta">{categoria?.nombre}</Link>
       </nav>
 
       <div className="grid gap-8 md:grid-cols-[1.05fr_1fr] md:gap-14">
-        <div className="-mx-4 sm:mx-0">
-          <img src={prenda.foto} alt={`${prenda.nombre}, ${prenda.color.nombre}`}
-            className="aspect-[4/5] w-full object-cover object-[50%_30%] sm:rounded-3xl md:aspect-[9/14]" />
-        </div>
+        <VistaPrenda prenda={prenda} />
 
         <div className="md:sticky md:top-28 md:self-start">
           {prenda.nuevo && <p className="mb-2 text-[13px] font-medium text-labial">Nuevo ingreso</p>}
           <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">{prenda.nombre}</h1>
-          <p className="mt-4 text-2xl font-semibold">{pesos(prenda.precio)}</p>
-          <p className="mt-1 text-sm text-humo">
-            {CUOTAS_SIN_INTERES} cuotas sin interés de {pesos(cuota(prenda.precio, CUOTAS_SIN_INTERES))}
-          </p>
-          <p className="mt-3 inline-flex rounded-full bg-polvo px-3.5 py-1.5 text-sm font-medium text-vino">
-            {pesos(precioTransferencia(prenda.precio, DESCUENTO_TRANSFERENCIA))} pagando por transferencia
-          </p>
+          <div className="mt-4"><Precio prenda={prenda} grande /></div>
+          {canal !== 'mayorista' && (
+            <p className="mt-1 text-sm text-humo">
+              {CUOTAS_SIN_INTERES} cuotas sin interés de {pesos(cuota(prenda.oferta ?? prenda.precio, CUOTAS_SIN_INTERES))}
+            </p>
+          )}
+          {prenda.promo.otra && (
+            <p className="mt-3 inline-flex rounded-full bg-tinta px-3.5 py-1.5 text-sm font-medium text-white">{etiquetaPromo(prenda.promo.otra)}: {prenda.promo.otra.nombre}</p>
+          )}
 
           <div className="mt-7 flex items-center gap-2.5 text-sm">
             <span className="size-4 rounded-full ring-1 ring-black/10" style={{ background: prenda.color.hex }} />
@@ -124,11 +126,17 @@ function Prenda({ id }) {
             <IconoWhatsApp className="size-[18px]" /> Consultar por WhatsApp
           </a>
 
+          {clienta && (
+            <button type="button" onClick={() => favorito(prenda.id)} aria-pressed={clienta.favoritos.includes(prenda.id)} className="mt-4 flex w-full items-center justify-center gap-2 text-sm font-medium underline underline-offset-4">
+              <IconoCorazon lleno={clienta.favoritos.includes(prenda.id)} className="size-5" /> {clienta.favoritos.includes(prenda.id) ? 'Está en tus favoritos' : 'Guardar en favoritos'}
+            </button>
+          )}
+
           <p className="mt-8 text-[15px] leading-relaxed">{prenda.descripcion}</p>
 
           <ul className="mt-8 divide-y divide-linea border-y border-linea text-sm">
             <li className="flex gap-3 py-3.5"><IconoCamion className="size-5 shrink-0" /><span>Envío por Andreani a todo el país. Gratis desde {pesos(150000)}.</span></li>
-            <li className="flex gap-3 py-3.5"><IconoLocal className="size-5 shrink-0" /><span>Retiro sin cargo en el local de Perico.</span></li>
+            <li className="flex gap-3 py-3.5"><IconoLocal className="size-5 shrink-0" /><span>Retiro sin cargo en cualquiera de los tres locales de Perico.</span></li>
             <li className="flex gap-3 py-3.5"><IconoTarjeta className="size-5 shrink-0" /><span>Mercado Pago: tarjeta, débito o dinero en cuenta.</span></li>
             <li className="flex gap-3 py-3.5"><IconoBanco className="size-5 shrink-0" /><span>Podés pagar una parte por transferencia y el resto con Mercado Pago.</span></li>
           </ul>

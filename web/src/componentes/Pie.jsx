@@ -1,9 +1,10 @@
 // Pie de pagina, en dos partes:
 //   * el de Pikaras: logo, local, WhatsApp, Instagram y el candado discreto
-//     que lleva al panel;
+//     que lleva al sistema;
 //   * debajo, la firma de Lambda Soluciones Digitales (negro, λ amarilla con
 //     brillo y grilla de puntos), la misma de los otros trabajos.
 import { Link } from 'react-router'
+import { LOCALES } from '../datos/locales.js'
 import { FIRMA, NEGOCIO } from '../datos/negocio.js'
 import { IconoInstagram, IconoLocal, IconoWhatsApp } from './Iconos.jsx'
 
@@ -27,8 +28,10 @@ function PieDelLocal() {
           </p>
         </div>
         <div className="space-y-3 text-sm">
-          <h2 className="font-semibold">El local</h2>
-          <p className="flex gap-2 text-white/70"><IconoLocal className="size-5 shrink-0" />{NEGOCIO.direccion}</p>
+          <h2 className="font-semibold">Los locales</h2>
+          {LOCALES.map((l) => (
+            <p key={l.id} className="flex gap-2 text-white/70"><IconoLocal className="size-5 shrink-0" /><span>{l.nombre}<br />{l.lugar}</span></p>
+          ))}
           <p className="text-white/70">{NEGOCIO.horario}</p>
         </div>
         <div className="space-y-3 text-sm">
@@ -39,12 +42,14 @@ function PieDelLocal() {
           <a href={`https://www.instagram.com/${NEGOCIO.instagram}/`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-white/70 hover:text-white">
             <IconoInstagram /> @{NEGOCIO.instagram}
           </a>
+          <p><Link to="/cuenta" className="text-white/70 hover:text-white">Mi cuenta y mis pedidos</Link></p>
+          <p><Link to="/arrepentimiento" className="inline-block rounded-full border border-white/50 px-4 py-2 font-medium hover:border-white hover:bg-white hover:text-black">Botón de arrepentimiento</Link></p>
         </div>
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 text-xs text-white/50 sm:px-6">
           <span>© {new Date().getFullYear()} Pikaras</span>
-          <Link to="/panel" aria-label="Ingreso del administrador" title="Ingreso del administrador"
+          <Link to="/sistema" aria-label="Ingreso al sistema" title="Ingreso al sistema"
             className="rounded p-1 text-white/50 transition-colors hover:text-white focus-visible:text-white">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <rect x="5" y="11" width="14" height="9" rx="2" />

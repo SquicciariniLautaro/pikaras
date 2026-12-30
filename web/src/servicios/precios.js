@@ -3,8 +3,19 @@
 
 const FORMATO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 
+// Con espacio duro, para que el signo no quede solo al final de un renglon.
 export function pesos(monto) {
-  return '$ ' + FORMATO.format(Math.round(monto))
+  const redondo = Math.round(monto)
+  return `${redondo < 0 ? '−' : ''}$\u00a0${FORMATO.format(Math.abs(redondo))}`
+}
+
+// Monto corto para tarjetas y ejes: $ 1,2 M, $ 340 mil.
+export function pesosCorto(monto) {
+  const m = Math.abs(monto)
+  const signo = monto < 0 ? '−' : ''
+  if (m >= 1e6) return `${signo}$\u00a0${(m / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M`
+  if (m >= 1e4) return `${signo}$\u00a0${Math.round(m / 1e3)} mil`
+  return pesos(monto)
 }
 
 export function stockTotal(prenda) {
@@ -43,13 +54,17 @@ export function costoEnvio(envio, provincia, montoPrendas) {
  * - transferencia: descuento sobre las prendas (no sobre el envio).
  * - combinado: precio de lista; la clienta elige cuanto transfiere y el resto
  *   va por Mercado Pago.
+ * promoDescuento es lo que baja la mejor promo. No se suma al descuento por
+ * transferencia: queda el mayor de los dos.
  */
-export function totales({ items, envio, provincia, pago, montoTransferencia = 0, descuento }) {
+export function totales({ items, envio, provincia, pago, montoTransferencia = 0, descuento, promoDescuento = 0 }) {
   const prendas = subtotal(items)
   const { costo: envioCosto } = costoEnvio(envio, provincia, prendas)
-  const conDescuento = pago === 'transferencia'
-    ? items.reduce((suma, i) => suma + precioTransferencia(i.precio, descuento) * i.cantidad, 0)
-    : prendas
+  const porTransferencia = pago === 'transferencia'
+    ? prendas - items.reduce((suma, i) => suma + precioTransferencia(i.precio, descuento) * i.cantidad, 0)
+    : 0
+  const gana = promoDescuento > porTransferencia ? 'promo' : porTransferencia > 0 ? 'transferencia' : null
+  const conDescuento = prendas - Math.max(promoDescuento, porTransferencia)
   const total = conDescuento + envioCosto
 
   let partes = { mercadoPago: 0, transferencia: 0 }
@@ -66,6 +81,7 @@ export function totales({ items, envio, provincia, pago, montoTransferencia = 0,
   return {
     prendas,
     descuento: prendas - conDescuento,
+    motivoDescuento: gana,
     envio: envioCosto,
     total,
     partes,
@@ -73,12 +89,7 @@ export function totales({ items, envio, provincia, pago, montoTransferencia = 0,
   }
 }
 
-export function siguienteNumero(pedidos) {
-  const ultimo = pedidos.reduce((max, p) => Math.max(max, Number(p.numero.replace('PK-', ''))), 1040)
-  return 'PK-' + (ultimo + 1)
-}
-
-// Le saca la parte "549" o "0" y espacios para mostrar un telefono legible.
+// Deja un telefono argentino como lo pide wa.me (549 + area + numero).
 export function telefonoWhatsApp(telefono) {
   let limpio = String(telefono).replace(/\D/g, '')
   if (limpio.startsWith('0')) limpio = limpio.slice(1)

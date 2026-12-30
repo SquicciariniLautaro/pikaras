@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import QRCode from 'qrcode'
-import { useTienda } from '../estado/tienda.jsx'
-import { ENVIOS, PROVINCIAS } from '../datos/envios.js'
+import { useBase } from '../estado/base.js'
+import { PROVINCIAS } from '../datos/envios.js'
+import { ubicacion } from '../datos/locales.js'
 import { NEGOCIO } from '../datos/negocio.js'
 import { IconoImprimir } from '../componentes/Iconos.jsx'
 
 // Rotulo de 10 x 15 cm para pegar en la bolsa. El QR lleva el numero de pedido:
-// en el sistema real, al escanearlo desde el panel se abre ese pedido.
+// en el sistema real, al escanearlo desde la Casa Central se abre ese pedido.
 export default function Etiqueta() {
   const { numero } = useParams()
-  const { pedidos } = useTienda()
+  const { pedidos, envios } = useBase()
   const pedido = pedidos.find((p) => p.numero === numero)
   const [qr, setQr] = useState('')
 
@@ -19,10 +20,10 @@ export default function Etiqueta() {
   }, [numero])
 
   if (!pedido) {
-    return <p className="p-10 text-center">No existe el pedido {numero}. <Link to="/panel" className="underline">Volver al panel</Link></p>
+    return <p className="p-10 text-center">No existe el pedido {numero}. <Link to="/sistema/central/pedidos" className="underline">Volver a pedidos</Link></p>
   }
 
-  const envio = ENVIOS.find((e) => e.id === pedido.entrega.envioId)
+  const envio = envios.find((e) => e.id === pedido.entrega.envioId)
   const provincia = PROVINCIAS.find((p) => p.id === pedido.entrega.provincia)?.nombre
   const prendas = pedido.items.reduce((s, i) => s + i.cantidad, 0)
   const pagado = pedido.estado !== 'pendiente'
@@ -30,7 +31,7 @@ export default function Etiqueta() {
   return (
     <div className="min-h-screen bg-neutral-200 py-8 print:bg-white print:py-0">
       <div className="no-imprimir mx-auto mb-5 flex w-[100mm] items-center justify-between">
-        <Link to="/panel" className="text-sm underline underline-offset-4">Volver al panel</Link>
+        <Link to="/sistema/central/pedidos" className="text-sm underline underline-offset-4">Volver a pedidos</Link>
         <button type="button" className="boton px-4 py-2.5" onClick={() => window.print()}>
           <IconoImprimir className="size-[18px]" /> Imprimir
         </button>
@@ -55,7 +56,7 @@ export default function Etiqueta() {
               {pedido.entrega.localidad}, {provincia}{pedido.entrega.codigoPostal && ` (CP ${pedido.entrega.codigoPostal})`}
             </p>
           ) : (
-            <p className="mt-1 text-[12px]">Retira en el local de Perico</p>
+            <p className="mt-1 text-[12px]">Retira en {ubicacion(pedido.entrega.localRetiro)?.nombre ?? 'el local'}</p>
           )}
           {pedido.entrega.notas && <p className="mt-0.5">{pedido.entrega.notas}</p>}
           <p className="mt-1">Tel. {pedido.cliente.telefono}{pedido.cliente.dni && `, DNI ${pedido.cliente.dni}`}</p>

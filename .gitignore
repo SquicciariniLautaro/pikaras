@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-cobro
+.vercel
 .env.local
 *.mp4
 # Audios y charlas del cliente: no van al repositorio (es publico).

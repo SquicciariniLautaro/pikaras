@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint",
-    "probar": "node scripts/probar-servicios.js && node scripts/probar-reglas.js",
+    "probar": "node scripts/probar-servicios.js && node scripts/probar-reglas.js && node scripts/probar-cobro.js",
+    "dev:cobro": "vite --mode cobro",
+    "build:cobro": "vite build --mode cobro",
+    "publicar:cobro": "npm run build:cobro && npx vercel deploy dist-cobro --prod --yes --project pikaras-cobro",
     "build:demo": "vite build --base /pikaras/ && node scripts/copiar-404.js"
   },
   "dependencies": {
